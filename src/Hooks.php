@@ -15,7 +15,6 @@ use EGroupware\Api;
 use EGroupware\Api\Config;
 use EGroupware\OpenID\Entities\ClientEntity;
 use EGroupware\OpenID\Repositories\ClientRepository;
-use League\OAuth2\Server\Exception\OAuthServerException;
 use resources_bo;
 
 class Hooks
@@ -469,16 +468,12 @@ class Hooks
 				$resources->delete($res_id);
 			}
 
-			//create openid client
+			// create openid client used by the BBB backend to sign its callback-urls, if it does not exist
 			$clients = new ClientRepository();
-			try {
-				$clients->getClientEntity($config['backend'], null, null, false);
-			}
-			catch (OAuthServerException $e)
+			if (!$clients->getClientEntity('BBB'))
 			{
-				unset($e);
 				$client = new ClientEntity();
-				$client->setIdentifier($config['backend']);
+				$client->setIdentifier('BBB');
 				$client->setSecret(Api\Auth::randomstring(24));
 				$client->setName(lang('BigBlueButton token'));
 				$client->setScopes(['videoconference']);
