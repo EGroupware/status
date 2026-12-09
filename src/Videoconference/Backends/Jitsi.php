@@ -112,41 +112,34 @@ class Jitsi implements Iface
 		// Jitsi doesn't like more context params, we use these params in other backends though
 		unset($context['user']['cal_id'], $context['user']['title']);
 
-		try {
-			$this->token = (new Builder(new JoseEncoder(), ChainedFormatter::withUnixTimestampDates()))
-				// Configures the issuer (iss claim)
-				->issuedBy($this->payload['iss'])
-				// Configure headers
-				->withHeader('alg', self::HEADER['alg'])
-				->withHeader('typ', self::HEADER['typ'])
-				// Configure the audience (aud claim)
-				->permittedFor($this->payload['aud'])
-				// Configure the domain (sub claim)
-				->relatedTo($this->payload['sub'])
-				// Configures the time that the token was issue (iat claim)
-				->issuedAt(new \DateTimeImmutable('@'.$iat))
-				// Configures the time that the token can be used (nbf claim)
-				->canOnlyBeUsedAfter(new \DateTimeImmutable('@'.$nbf))
-				// Configures the expiration time of the token (exp claim)
-				->expiresAt(new \DateTimeImmutable('@'.$exp))
-				// Configure room
-				->withClaim('room', $this->payload['room'])
-				// Set context
-				->withClaim('context', $context)
-				// Get token
-				->getToken($signer, InMemory::plainText($this->payload['secret']));
-		}
-		catch (\Throwable $e)
+		// without an application secret the Jitsi server uses no JWT authentication (eg. a public one like
+		// meet.jit.si): there is nothing to sign, the meeting url has no token
+		if (empty($secret))
 		{
-			// lcobucci/jwt 5.x's InMemory::plainText() is typed `string` (no longer permissive
-			// like 3.x's Signer\Key), so a misconfigured/empty jitsi_application_secret now
-			// throws a TypeError, which \Exception alone does not catch.
-			if (!empty($this->config['jitsi_application_secret']))
-			{
-				throw $e;
-			}
-			error_log(__METHOD__."() failed to generate token: ".$e->getMessage());
+			return;
 		}
+		$this->token = (new Builder(new JoseEncoder(), ChainedFormatter::withUnixTimestampDates()))
+			// Configures the issuer (iss claim)
+			->issuedBy($this->payload['iss'])
+			// Configure headers
+			->withHeader('alg', self::HEADER['alg'])
+			->withHeader('typ', self::HEADER['typ'])
+			// Configure the audience (aud claim)
+			->permittedFor($this->payload['aud'])
+			// Configure the domain (sub claim)
+			->relatedTo($this->payload['sub'])
+			// Configures the time that the token was issue (iat claim)
+			->issuedAt(new \DateTimeImmutable('@'.$iat))
+			// Configures the time that the token can be used (nbf claim)
+			->canOnlyBeUsedAfter(new \DateTimeImmutable('@'.$nbf))
+			// Configures the expiration time of the token (exp claim)
+			->expiresAt(new \DateTimeImmutable('@'.$exp))
+			// Configure room
+			->withClaim('room', $this->payload['room'])
+			// Set context
+			->withClaim('context', $context)
+			// Get token
+			->getToken($signer, InMemory::plainText($this->payload['secret']));
 	}
 
 	/**
