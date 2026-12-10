@@ -81,13 +81,6 @@ class Jitsi implements Iface
 		$iat = time();
 		$nbf = max(($_start ?: $iat) - self::NBF_GRACETIME, $iat);
 		$exp = ($_end ?: $iat) + self::EXP_GRACETIME;
-		// lcobucci/jwt 5.x refuses to sign with a secret shorter than 256 bits (32 bytes).
-		// Fall back to a lenient signer for already configured, shorter legacy secrets, so
-		// existing installs keep working. New/changed secrets are validated to be long enough
-		// by Hooks::validate(), so this is only relevant for pre-existing configuration.
-		$secret = $this->config['jitsi_application_secret'];
-		$signer = !empty($secret) && strlen($secret) < 32 ? new LenientHmacSha256() : new Sha256();
-
 		$this->payload = [
 			'iss' => $this->config['jitsi_application_id'] ?: 'egroupware',
 			'aud' => self::AUD,
@@ -95,6 +88,13 @@ class Jitsi implements Iface
 			'room' => $_room ?: '*',
 			'secret' => $this->config['jitsi_application_secret']
 		];
+		// the token is signed with the payload's secret, so whether and how to sign is decided by it too
+		$secret = $this->payload['secret'];
+		// lcobucci/jwt 5.x refuses to sign with a secret shorter than 256 bits (32 bytes).
+		// Fall back to a lenient signer for already configured, shorter legacy secrets, so
+		// existing installs keep working. New/changed secrets are validated to be long enough
+		// by Hooks::validate(), so this is only relevant for pre-existing configuration.
+		$signer = !empty($secret) && strlen($secret) < 32 ? new LenientHmacSha256() : new Sha256();
 		// Prosody in Jitsi expects all values of user context to be type of string otherwise will throw an error
 		$context['user'] = array_map(static function($val){
 			return (string)$val;
@@ -139,7 +139,7 @@ class Jitsi implements Iface
 			// Set context
 			->withClaim('context', $context)
 			// Get token
-			->getToken($signer, InMemory::plainText($this->payload['secret']));
+			->getToken($signer, InMemory::plainText($secret));
 	}
 
 	/**
