@@ -184,7 +184,7 @@ egw-app#status et2-lavatar {
   font-size: 11pt;
   text-align: center;
 }
-#status-room .countdown-dialog td.timer .et2_countdown {
+#status-room .countdown-dialog td.timer et2-countdown {
   font-size: 50pt;
   display: flex;
   align-items: center;
