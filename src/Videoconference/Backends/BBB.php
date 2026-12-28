@@ -240,10 +240,16 @@ class BBB Implements Iface
 		}
 
 		$cal_events = $url_params['cal_id'] ? $cal->read([$url_params['cal_id']], null, true) : [];
-		if (is_array($cal_events[$url_params['cal_id']]))
+		$me = $GLOBALS['egw_info']['user']['account_id'];
+		if (is_array($cal_events[$url_params['cal_id']]) &&
+			self::isRoomOfEvent($cal_events[$url_params['cal_id']], $room) &&
+			isset($cal_events[$url_params['cal_id']]['participants'][$me]))
 		{
 			$event = $cal_events[$url_params['cal_id']];
-			$event['participants'] = $_params['participants'];
+			// add/update the other call participants, but keep the current user's own status
+			$myStatus = $event['participants'][$me];
+			$event['participants'] = $_params['participants'] + $event['participants'];
+			$event['participants'][$me] = $myStatus;
 		}
 		else // create a new event (it happens in direct calls)
 		{
@@ -301,11 +307,22 @@ class BBB Implements Iface
 	}
 
 	/**
+	 * Whether the given calendar event is the one bound to $room
+	 *
+	 * @param array|false $event
+	 * @param string $room
+	 * @return bool
+	 */
+	public static function isRoomOfEvent($event, string $room) : bool
+	{
+		return is_array($event) && ($event['##videoconference'] ?? null) == $room;
+	}
+
+	/**
 	 * Check if the user is moderator of room
-	 * @param ?string $_room not used
+	 * @param ?string $_room
 	 * @param string $_id account_id:cal_id
 	 * @return bool
-	 * @noinspection PhpUnusedParameterInspection
 	 */
 	public static function isModerator(?string $_room=null, $_id='')
 	{
@@ -315,6 +332,11 @@ class BBB Implements Iface
 			$cal = new \calendar_boupdate();
 
 			$event = $cal->read($id[1]);
+
+			if (!self::isRoomOfEvent($event, (string)$_room))
+			{
+				return false;
+			}
 
 			foreach ($event['participants'] as $user => $participant)
 			{
@@ -452,6 +474,17 @@ class BBB Implements Iface
 		$meetingId = $_params['meetingID']?? $this->meetingParams->getMeetingId();
 		if (!$_params['recordid']) return ['error' => lang('No valid recordid found!')];
 		if (!self::isModerator($meetingId, $GLOBALS['egw_info']['user']['account_id'].':'.$_params['cal_id']))
+		{
+			$result['error'] = lang('Access denied!');
+			return $result;
+		}
+		// the recording to delete has to actually be one of this meeting's own recordings, not
+		// just any recordid the caller supplies
+		$check = new GetRecordingsParameters();
+		$check->setMeetingId($meetingId);
+		$check->setRecordId($_params['recordid']);
+		$existing = $this->bbb->getRecordings($check);
+		if (!$existing->success() || empty($existing->getRecords()))
 		{
 			$result['error'] = lang('Access denied!');
 			return $result;

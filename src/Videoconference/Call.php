@@ -125,14 +125,30 @@ class Call
 			error_log(__METHOD__."() room=".$room." context=".array2string($context)." start=".json_encode($start)." end=".json_encode($end)." extra=".array2string($extra));
 		}
 
+		// never generate a token for an empty/placeholder room - some backends treat that as
+		// valid for any room
+		if ($_room === '' || $_room === '0' || $_room === '*')
+		{
+			$respose->data(['err' => lang('Invalid room!')]);
+			return;
+		}
+
 		if ($now > $end)
 		{
 			$respose->data(['err'=>self::MSG_MEETING_IN_THE_PAST]);
 			return;
 		}
-		if (empty($_context['avatar'])) $_context['avatar'] = (string)(new Api\Contacts\Photo('account:' . $_context['account_id'], true));
-		$_context['position'] = self::isModerator($_room, $_context['account_id'].":".$_context['cal_id']) ? 'caller' : 'callee';
-		$respose->data(['url' => self::genMeetingUrl($_room, $_context, $_extra, $start, $end)]);
+		// only cal_id is ever legitimately client-supplied here - the caller's own identity must
+		// always come from their own session, never from the request
+		$context = [
+			'cal_id'     => $_context['cal_id'] ?? null,
+			'name'       => $GLOBALS['egw_info']['user']['account_fullname'],
+			'email'      => $GLOBALS['egw_info']['user']['account_email'],
+			'account_id' => $GLOBALS['egw_info']['user']['account_id'],
+		];
+		$context['avatar'] = (string)(new Api\Contacts\Photo('account:' . $context['account_id'], true));
+		$context['position'] = self::isModerator($_room, $context['account_id'].":".$context['cal_id']) ? 'caller' : 'callee';
+		$respose->data(['url' => self::genMeetingUrl($_room, $context, $_extra, $start, $end)]);
 	}
 
 	/**
@@ -359,8 +375,9 @@ class Call
 		$cal = new \calendar_boupdate();
 		$event = $cal->read($params['cal_id']);
 
-		// ATM only participants should be allowed to get the recordings
-		if (!$event || !array_key_exists($GLOBALS['egw_info']['user']['account_id'], $event['participants']))
+		// ATM only participants of the event bound to this room should be allowed to get the recordings
+		if (!$event || ($event['##videoconference'] ?? null) != $room ||
+			!array_key_exists($GLOBALS['egw_info']['user']['account_id'], $event['participants']))
 		{
 			$res['error'] = lang('Access denied!');
 			return $res;
@@ -390,10 +407,11 @@ class Call
 			return $res;
 		}
 
-		// same participant check getRecordings() above already does
+		// same participant+room check getRecordings() above already does
 		$cal = new \calendar_boupdate();
 		$event = $cal->read($_params['cal_id']);
-		if (!$event || !array_key_exists($GLOBALS['egw_info']['user']['account_id'], $event['participants']))
+		if (!$event || ($event['##videoconference'] ?? null) != $_room ||
+			!array_key_exists($GLOBALS['egw_info']['user']['account_id'], $event['participants']))
 		{
 			$res['error'] = lang('Access denied!');
 			return $res;
