@@ -33,6 +33,7 @@ extra invites will be added on top of total number of participants initially inv
 fixed duration for session, session will be ended after duration is over	status	en	Fixed duration for session, session will be ended after duration is over
 fixed duration for session, session will be ended after duration is over:	status	en	Fixed duration for session, session will be ended after duration is over:
 initiating call to	status	en	Initiating call to
+invalid room!	status	en	Invalid room!
 invite to current call	common	en	Invite to current call
 invite to this meeting	status	en	Invite to this meeting
 is calling	status	en	is calling

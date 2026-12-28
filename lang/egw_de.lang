@@ -32,6 +32,7 @@ extra invites will be added on top of total number of participants initially inv
 fixed duration for session, session will be ended after duration is over	status	de	Feste Dauer für die Sitzung, die Sitzung wird nach Ablauf der Dauer beendet
 fixed duration for session, session will be ended after duration is over:	status	de	Feste Sitzungsdauer, die Sitzung wird nach Ablauf der Dauer beendet:
 initiating call to	status	de	Einleiten eines Anrufs an
+invalid room!	status	de	Ungültiger Konferenzraum!
 invite to current call	common	de	Zum aktuellen Anruf einladen
 invite to this meeting	status	de	Zu dieser Videokonferenz einladen
 is calling	status	de	ruft an
